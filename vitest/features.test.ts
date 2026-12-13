@@ -16,9 +16,24 @@ import {
   labelControl,
   MODEL_CATEGORIES,
   pickSupportedEntry,
+  readThermostat,
   readValue,
 } from '../src/features.js';
-import { colorBulbFile, dualDimmerFile, entryOf, fanFile, leakFile, motionModel, multiSensorFile, pathLightsFile, plugFile, stripFile, whiteBulbFile } from './fakeTuya.js';
+import {
+  colorBulbFile,
+  coolingThermostatFile,
+  dualDimmerFile,
+  entryOf,
+  fanFile,
+  leakFile,
+  motionModel,
+  multiSensorFile,
+  pathLightsFile,
+  plugFile,
+  stripFile,
+  thermostatFile,
+  whiteBulbFile,
+} from './fakeTuya.js';
 
 describe('labelControl', () => {
   test('should name the power of a device Power', () => {
@@ -212,6 +227,53 @@ describe('lights', () => {
     ]);
     const lightless = { ...entry, components: { light: entry.components.light4 ?? {} } };
     expect(getEntrySupport(lightless)).toBe('noControls');
+  });
+});
+
+describe('thermostats', () => {
+  test('should give a heating thermostat its set point within the limits, its temperature, its mode and its child lock', () => {
+    const features = getDeviceFeatures(entryOf(thermostatFile));
+    expect(features.thermostat).toEqual({
+      id: 'climate.targetTemperature',
+      component: 'climate',
+      control: 'targetTemperature',
+      label: 'Thermostat',
+      setpoint: { control: 'targetTemperature', min: 5, max: 40 },
+      current: 'currentTemperature',
+      mode: 'hvacMode',
+      action: 'hvacAction',
+      unitFrom: 'temperatureUnit',
+    });
+    expect(features.settingSwitches).toEqual([{ id: 'climate.childLock', component: 'climate', control: 'childLock', label: 'Child Lock' }]);
+    expect(features.lights).toEqual([]);
+    expect(features.outlets).toEqual([]);
+  });
+
+  test('should support a heating thermostat, and not one that also cools', () => {
+    expect(getEntrySupport(entryOf(thermostatFile))).toBe('supported');
+    expect(getEntrySupport(entryOf(coolingThermostatFile))).toBe('otherKind');
+    expect(getDeviceFeatures(entryOf(coolingThermostatFile)).thermostat).toBeUndefined();
+  });
+
+  test('should read no thermostat without a set point to write, or with a range outside the limits', () => {
+    expect(readThermostat({ currentTemperature: { dataPoint: '3', kind: 'sensor', measures: 'temperature', readOnly: true } })).toBeUndefined();
+    expect(readThermostat({ targetTemperature: { dataPoint: '2', kind: 'number', measures: 'temperature', min: 50, max: 90 } })).toBeUndefined();
+    expect(readThermostat({ targetTemperature: { dataPoint: '2', kind: 'number', measures: 'temperature', min: 10, max: 30 } })).toEqual({
+      id: 'climate.targetTemperature',
+      component: 'climate',
+      control: 'targetTemperature',
+      label: 'Thermostat',
+      setpoint: { control: 'targetTemperature', min: 10, max: 30 },
+    });
+  });
+
+  test('should read no thermostat whose mode takes no values', () => {
+    expect(
+      readThermostat({
+        targetTemperature: { dataPoint: '2', kind: 'number', measures: 'temperature', min: 10, max: 30 },
+        hvacMode: { dataPoint: '1', kind: 'select' },
+      }),
+    ).toBeUndefined();
   });
 });
 

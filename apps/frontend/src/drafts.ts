@@ -63,13 +63,13 @@ export function pickExposure(source: Exposure): Exposure {
 }
 
 /**
- * Get the feature that is the device itself, and always shown: its first light, else its first outlet, else its first sensor
+ * Get the feature that is the device itself, and always shown: its thermostat, else its first light, else its first outlet, else its first sensor
  *
  * @param {DeviceFeatures} features What the device can show.
  * @returns {string | undefined} The id of the feature, or undefined for a device with none.
  */
 export function mainFeatureId(features: DeviceFeatures): string | undefined {
-  return (features.lights[0] ?? features.outlets[0] ?? features.sensors[0])?.id;
+  return (features.thermostat ?? features.lights[0] ?? features.outlets[0] ?? features.sensors[0])?.id;
 }
 
 /**

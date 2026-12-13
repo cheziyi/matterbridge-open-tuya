@@ -34,11 +34,23 @@ import {
 } from 'open-tuya';
 
 /**
- * The components a device in reach of this plugin is made of, besides its lights: the device itself, and the lights of
- * its buttons or its display. A fan, a thermostat or any other component makes a kind of device the plugin does not
- * control yet.
+ * The components a device in reach of this plugin is made of, besides its lights and its heating thermostat: the device
+ * itself, and the lights of its buttons or its display. A fan, a thermostat that also cools, or any other component
+ * makes a kind of device the plugin does not control yet.
  */
 export const SUPPORTED_COMPONENTS = ['device', 'backlight', 'indicator', 'display', 'nightlight'] as const;
+
+/** The component that is the thermostat of a device, in the catalog. */
+export const THERMOSTAT_COMPONENT = 'climate';
+
+/** The HVAC modes a heating thermostat takes: a thermostat with any other mode, such as `cool`, is not one the plugin controls yet. */
+const heatingModes = new Set(['heat', 'off']);
+
+/**
+ * The widest range of set points a heating thermostat offers in Matter, in °C: the catalog gives the raw range of the
+ * data point, such as 0.5 to 122 °C, which no room is heated to.
+ */
+export const thermostatSetpointLimits = { min: 5, max: 40 } as const;
 
 /** The components that are a light of the device, each one light in Matter: `light`, and `light1`, `light2`... of a device with several. */
 const lightComponentPattern = /^light\d*$/;
@@ -136,8 +148,30 @@ export interface MeterFeature {
   energy?: MeterReading;
 }
 
+/**
+ * The heating thermostat of a device: the set point it heats to, the temperature it reads, and the mode that turns
+ * its heating on and off.
+ */
+export interface ThermostatFeature extends ControlRef {
+  /** `<component>.<control>` of its set point, which tells the feature apart in the stored options. */
+  id: string;
+  label: string;
+  /** The set point, and the range it offers in Matter: that of the catalog, within `thermostatSetpointLimits`. */
+  setpoint: RangedControl;
+  /** The temperature it reads, when it reads one. */
+  current?: string;
+  /** The control of the HVAC mode, which takes `heat` and `off`, when the device can be turned off. */
+  mode?: string;
+  /** The control that reads `heating` while the device heats, when it reports what it does. */
+  action?: string;
+  /** The control whose value is the unit of its temperatures, on a device that switches its unit. */
+  unitFrom?: string;
+}
+
 /** What a device can show in Matter, as its catalog entry describes it. */
 export interface DeviceFeatures {
+  /** The heating thermostat, on a device that is one: then it is the device itself in Matter. */
+  thermostat?: ThermostatFeature;
   /** The lights, in the order of the catalog. */
   lights: LightFeature[];
   /** The controls of its main function that turn something on and off, in the order of the catalog. */
@@ -251,10 +285,41 @@ function listSensors(controls: Readonly<Record<string, TuyaControl>>): [string, 
  * @returns {EntrySupport} `supported`, or why the plugin does not control the device.
  */
 export function getEntrySupport(entry: TuyaDeviceEntry): EntrySupport {
-  const components = Object.keys(entry.components);
-  if (!components.every((name) => lightComponentPattern.test(name) || (SUPPORTED_COMPONENTS as readonly string[]).includes(name))) return 'otherKind';
+  const isKnown = ([name, controls]: [string, TuyaComponent]): boolean =>
+    lightComponentPattern.test(name) || (SUPPORTED_COMPONENTS as readonly string[]).includes(name) || (name === THERMOSTAT_COMPONENT && readThermostat(controls) !== undefined);
+  if (!Object.entries(entry.components).every(isKnown)) return 'otherKind';
   const features = getDeviceFeatures(entry);
-  return features.lights.length > 0 || features.outlets.length > 0 || features.sensors.length > 0 ? 'supported' : 'noControls';
+  return features.thermostat !== undefined || features.lights.length > 0 || features.outlets.length > 0 || features.sensors.length > 0 ? 'supported' : 'noControls';
+}
+
+/**
+ * Read the heating thermostat of a device from its `climate` component
+ *
+ * Edge cases:
+ *  - no set point that can be written, or a set point that is not a temperature -> undefined
+ *  - an HVAC mode with a value other than `heat` and `off`, such as `cool` or `auto` -> undefined: a thermostat that does more than heat is not one the plugin controls yet
+ *  - a set point range wider than `thermostatSetpointLimits` is cut to it; one outside it -> undefined
+ *  - the unit of its temperatures is read from `temperatureUnit` when the device has that control
+ *
+ * @param {TuyaComponent} controls The controls of the component.
+ * @param {string} [component] The name of the component.
+ * @returns {ThermostatFeature | undefined} The thermostat, or undefined when the component is not a heating thermostat.
+ */
+export function readThermostat(controls: TuyaComponent, component: string = THERMOSTAT_COMPONENT): ThermostatFeature | undefined {
+  const name = ['targetTemperature', 'targetTemperatureInC'].find((candidate) => controls[candidate]?.measures === 'temperature');
+  const range = name === undefined ? undefined : readRange(controls[name], name);
+  if (name === undefined || range === undefined) return undefined;
+  const setpoint = { control: name, min: Math.max(range.min, thermostatSetpointLimits.min), max: Math.min(range.max, thermostatSetpointLimits.max) };
+  if (setpoint.max <= setpoint.min) return undefined;
+  const mode = controls.hvacMode;
+  if (mode !== undefined && (mode.kind !== 'select' || mode.values?.some((mapping) => !heatingModes.has(String(mapping.value))) !== false)) return undefined;
+  const thermostat: ThermostatFeature = { id: `${component}.${name}`, component, control: name, label: 'Thermostat', setpoint };
+  const current = ['currentTemperature', 'currentTemperatureInC'].find((candidate) => controls[candidate]?.measures === 'temperature');
+  if (current !== undefined) thermostat.current = current;
+  if (mode !== undefined && mode.readOnly !== true) thermostat.mode = 'hvacMode';
+  if (controls.hvacAction?.values?.some((mapping) => mapping.value === 'heating') === true) thermostat.action = 'hvacAction';
+  if (controls.temperatureUnit?.kind === 'select') thermostat.unitFrom = 'temperatureUnit';
+  return thermostat;
 }
 
 /**
@@ -378,6 +443,17 @@ export function getDeviceFeatures(entry: TuyaDeviceEntry): DeviceFeatures {
   for (const [component, label] of Object.entries(componentLabels)) {
     const control = entry.components[component]?.on;
     if (control?.kind === 'switch' && control.readOnly !== true) features.settingSwitches.push({ id: `${component}.on`, component, control: 'on', label });
+  }
+  const climate = entry.components[THERMOSTAT_COMPONENT];
+  const thermostat = climate === undefined ? undefined : readThermostat(climate);
+  if (climate !== undefined && thermostat !== undefined) {
+    features.thermostat = thermostat;
+    // The settings of the thermostat that turn on and off, such as its child lock, are offered as switches too.
+    for (const [name, control] of Object.entries(climate)) {
+      if (control.kind === 'switch' && control.readOnly !== true && control.category === 'config') {
+        features.settingSwitches.push({ id: `${THERMOSTAT_COMPONENT}.${name}`, component: THERMOSTAT_COMPONENT, control: name, label: labelControl(name) });
+      }
+    }
   }
   const sensors = listSensors(device);
   for (const kind of SENSOR_KINDS) {

@@ -24,13 +24,15 @@
 import type { MatterbridgeEndpoint } from 'matterbridge';
 import type { AnsiLogger } from 'matterbridge/logger';
 import { type ActionContext, Node } from 'matterbridge/matter';
-import { BridgedDeviceBasicInformation, OnOff } from 'matterbridge/matter/clusters';
+import { BridgedDeviceBasicInformation, OnOff, Thermostat } from 'matterbridge/matter/clusters';
 import type { ControlValue, ControlValues, DataPoints, RoutedTuyaClient, TuyaDeviceEntry, TuyaErrorCode } from 'open-tuya';
 
 import type { TuyaDeviceConfig } from '../config.js';
 import { getErrorCode, getErrorMessage, ignoreFailure } from '../errors.js';
-import { type DeviceFeatures, type LightFeature, readValue, type SwitchFeature } from '../features.js';
+import { type DeviceFeatures, type LightFeature, readValue, type SwitchFeature, type ThermostatFeature } from '../features.js';
+import { fromMatterTemperature } from '../mapping.js';
 import { EndpointIds } from '../platform/endpointIds.js';
+import { getThermostatUnit } from '../temperatureUnit.js';
 import { applyDeviceLabel, createMainEndpoint, createSideEndpoint, type EndpointIdentity } from './endpoints.js';
 import { type AccessoryLayout, getAccessoryLayout, type LayoutUnit } from './layout.js';
 import { getLightControls, type LightChange, readMatterLight } from './lightControl.js';
@@ -177,7 +179,7 @@ export class TuyaAccessory implements AccessoryEndpoints {
    * No client is built until `start`.
    *
    * @param {TuyaAccessoryOptions} options The device, its features, the factory of its client and the logger.
-   * @throws {Error} When the device has no light, no outlet and no sensor to show.
+   * @throws {Error} When the device has no thermostat, no light, no outlet and no sensor to show.
    */
   constructor(options: TuyaAccessoryOptions) {
     this.entry = options.entry;
@@ -185,7 +187,7 @@ export class TuyaAccessory implements AccessoryEndpoints {
     this.createConnection = options.createConnection;
     this.name = options.config.name;
     const layout = getAccessoryLayout(options.config, options.features);
-    if (layout === undefined) throw new Error('The device has no light, no outlet and no sensor to show in Matter');
+    if (layout === undefined) throw new Error('The device has no thermostat, no light, no outlet and no sensor to show in Matter');
     this.layout = layout;
     this.identity = { label: this.name, serial: options.config.deviceId, productName: options.productName, vendorId: options.vendorId, ids: options.ids ?? new EndpointIds() };
     this.endpoint = createMainEndpoint(this.identity, layout);
@@ -351,9 +353,13 @@ export class TuyaAccessory implements AccessoryEndpoints {
     }
   }
 
-  // Subscribes to the on/off of an outlet or a setting switch, and to what a controller sets of a light. A sensor takes no write.
+  // Subscribes to the on/off of an outlet or a setting switch, and to what a controller sets of a light or a thermostat. A sensor takes no write.
   private subscribeUnit(endpoint: MatterbridgeEndpoint, unit: LayoutUnit): void {
     if (unit.type === 'sensor') return;
+    if (unit.type === 'thermostat') {
+      this.subscribeThermostat(endpoint, unit.feature);
+      return;
+    }
     if (unit.type === 'light') {
       this.subscribeLight(endpoint, unit.feature);
       return;
@@ -491,6 +497,39 @@ export class TuyaAccessory implements AccessoryEndpoints {
     // level and the colour it never reported stay as the controller asked, since what they were is not known.
     await this.writeFeature(light.id, { [light.component]: controls }, what, (values) => ({
       [light.component]: { ...values[light.component], ...(typeof isOn === 'boolean' && readValue(values, light) === undefined ? { [light.control]: !isOn } : {}) },
+    }));
+  }
+
+  /**
+   * Subscribe to what a controller sets of a thermostat: its set point, and its mode, heat or off
+   *
+   * @param {MatterbridgeEndpoint} endpoint The endpoint of the thermostat.
+   * @param {ThermostatFeature} thermostat The thermostat.
+   * @returns {void}
+   */
+  private subscribeThermostat(endpoint: MatterbridgeEndpoint, thermostat: ThermostatFeature): void {
+    this.listen(endpoint, () => {
+      endpoint.subscribeAttribute(Thermostat, 'occupiedHeatingSetpoint', (setpoint: number, _previous: number, context: ActionContext) => {
+        if (isControllerWrite(context))
+          void this.writeThermostat(thermostat, { [thermostat.control]: fromMatterTemperature(setpoint, getThermostatUnit(this.values ?? {}, thermostat)) });
+      });
+      endpoint.subscribeAttribute(Thermostat, 'systemMode', (mode: Thermostat.SystemMode, _previous: Thermostat.SystemMode, context: ActionContext) => {
+        if (!isControllerWrite(context)) return;
+        // A thermostat that cannot be turned off shows its state again: the device heats whatever mode was asked for.
+        if (thermostat.mode === undefined) void this.refresh();
+        else void this.writeThermostat(thermostat, { [thermostat.mode]: mode === Thermostat.SystemMode.Off ? 'off' : 'heat' });
+      });
+    });
+  }
+
+  private async writeThermostat(thermostat: ThermostatFeature, controls: Record<string, ControlValue>): Promise<void> {
+    if (this.isDisposed) return;
+    const what = `thermostat ${Object.entries(controls)
+      .map(([control, value]) => `${control} ${String(value)}`)
+      .join(', ')}`;
+    // The write is put back as the device last reported it, when the device did not take it.
+    await this.writeFeature(`${thermostat.id}.${Object.keys(controls).join('.')}`, { [thermostat.component]: controls }, what, (values) => ({
+      [thermostat.component]: { ...values[thermostat.component] },
     }));
   }
 

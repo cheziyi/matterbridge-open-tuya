@@ -23,7 +23,20 @@
 
 import type { ControlValues } from 'open-tuya';
 
-import type { SensorFeature } from './features.js';
+import type { SensorFeature, ThermostatFeature } from './features.js';
+
+/**
+ * Get the unit of the temperatures of a thermostat
+ *
+ * @param {ControlValues} values The controls the device reports.
+ * @param {ThermostatFeature} feature The thermostat.
+ * @returns {string | undefined} The unit the device reports, or undefined for one that reports none: then its temperatures are in °C.
+ */
+export function getThermostatUnit(values: ControlValues, feature: ThermostatFeature): string | undefined {
+  if (feature.unitFrom === undefined) return undefined;
+  const unit = values[feature.component]?.[feature.unitFrom];
+  return typeof unit === 'string' ? unit : undefined;
+}
 
 /**
  * Get the unit of a temperature, on a device that switches its unit at runtime as well

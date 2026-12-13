@@ -659,7 +659,7 @@ describe('TuyaAccessory', () => {
             log,
             vendorId,
           }),
-      ).toThrow('The device has no light, no outlet and no sensor to show in Matter');
+      ).toThrow('The device has no thermostat, no light, no outlet and no sensor to show in Matter');
     });
   });
 

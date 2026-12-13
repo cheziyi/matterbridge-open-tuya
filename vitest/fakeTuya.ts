@@ -29,6 +29,12 @@ export const whiteBulbFile = 'cct_lightbulb.yaml';
 export const pathLightsFile = 'arlec_10_pathlights.yaml';
 /** A module of two dimmers. */
 export const dualDimmerFile = 'dual_dimmer_module.yaml';
+/** A floor heating thermostat that heats or is off, with a child lock: the Hysen HY08WE-2. */
+export const thermostatFile = 'hysen_hy08we2_thermostat.yaml';
+/** A thermostat that heats and cools, which the plugin does not control yet. */
+export const coolingThermostatFile = 'elitech_ecs974t_thermostat.yaml';
+/** A thermostat with a set point and no HVAC mode, that always heats. */
+export const modelessThermostatFile = 'inkbird_itc308_thermostat.yaml';
 
 /** A motion sensor that also reads the temperature, whose product the catalog does not list, as the cloud's model describes it. */
 export const motionModel: TuyaDeviceModel = {

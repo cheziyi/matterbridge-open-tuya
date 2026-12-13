@@ -98,6 +98,23 @@ export function toMatterTemperature(value: ControlValue | undefined, unit?: stri
 }
 
 /**
+ * Convert a temperature from Matter to the unit of a device
+ *
+ * Edge cases:
+ *  - a unit starting with `F`, in any case -> converted to °F; any other unit, or none, is °C
+ *  - rounded to a tenth of a degree, the finest step a Tuya thermostat takes
+ *
+ * @param {number} temperature The temperature in °C * 100, as Matter holds it.
+ * @param {string} [unit] The unit of the device, such as `C` or `F`.
+ * @returns {number} The temperature in the unit of the device.
+ */
+export function fromMatterTemperature(temperature: number, unit?: string): number {
+  const celsius = temperature / 100;
+  const value = unit !== undefined && /^f/i.test(unit) ? (celsius * 9) / 5 + 32 : celsius;
+  return Math.round(value * 10) / 10;
+}
+
+/**
  * Convert a relative humidity to Matter
  *
  * Edge cases:
