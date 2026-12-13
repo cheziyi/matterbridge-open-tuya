@@ -54,7 +54,7 @@ import {
   toMatterTemperature,
   toMatterXy,
 } from '../mapping.js';
-import { getTemperatureUnit, getThermostatUnit } from '../temperatureUnit.js';
+import { getTemperatureUnit } from '../temperatureUnit.js';
 import { getLightKelvins } from './endpoints.js';
 import type { AccessoryLayout, LayoutUnit } from './layout.js';
 
@@ -118,7 +118,8 @@ async function applyLight(endpoint: MatterbridgeEndpoint, light: LightFeature, v
  * Write what a heating thermostat reports to its endpoint
  *
  * Edge cases:
- *  - written only when the changed values carry a control of the thermostat
+ *  - each attribute is written only when its own control changed, or the unit of the temperatures did: a push of
+ *    the room temperature leaves the set point a controller just asked for
  *  - a set point outside the range the endpoint offers is shown at the nearest end of it, which Matter requires
  *  - a device without an HVAC mode always heats; one that reports `off` shows the mode off
  *  - the running state shows heating only on a device that reports what it does
@@ -130,20 +131,23 @@ async function applyLight(endpoint: MatterbridgeEndpoint, light: LightFeature, v
  * @returns {Promise<void>} Resolves when the attributes are written.
  */
 async function applyThermostat(endpoint: MatterbridgeEndpoint, thermostat: ThermostatFeature, values: ControlValues, changed: ControlValues): Promise<void> {
-  if (changed[thermostat.component] === undefined) return;
-  const read = (control: string | undefined): ControlValues[string][string] | undefined =>
-    control === undefined ? undefined : readValue(values, { component: thermostat.component, control });
-  const unit = getThermostatUnit(values, thermostat);
-  const local = toMatterTemperature(read(thermostat.current), unit);
+  const changedControls = changed[thermostat.component];
+  if (changedControls === undefined) return;
+  const isUnitChanged = thermostat.unitFrom !== undefined && thermostat.unitFrom in changedControls;
+  // A control is read only when it changed, or for a temperature, when its unit did.
+  const readChanged = (control: string | undefined, isTemperature = false): ControlValues[string][string] | undefined =>
+    control !== undefined && (control in changedControls || (isTemperature && isUnitChanged)) ? readValue(values, { component: thermostat.component, control }) : undefined;
+  const unit = getTemperatureUnit(values, thermostat);
+  const local = toMatterTemperature(readChanged(thermostat.current, true), unit);
   if (local !== null) await endpoint.updateAttribute(Thermostat, 'localTemperature', local);
-  const setpoint = toMatterTemperature(read(thermostat.control), unit);
+  const setpoint = toMatterTemperature(readChanged(thermostat.control, true), unit);
   if (setpoint !== null) {
     const clamped = Math.min(Math.max(setpoint, Math.round(thermostat.setpoint.min * 100)), Math.round(thermostat.setpoint.max * 100));
     await endpoint.updateAttribute(Thermostat, 'occupiedHeatingSetpoint', clamped);
   }
-  const mode = read(thermostat.mode);
+  const mode = readChanged(thermostat.mode);
   if (typeof mode === 'string') await endpoint.updateAttribute(Thermostat, 'systemMode', mode === 'off' ? Thermostat.SystemMode.Off : Thermostat.SystemMode.Heat);
-  const action = read(thermostat.action);
+  const action = readChanged(thermostat.action);
   if (action !== undefined) {
     await endpoint.updateAttribute(Thermostat, 'thermostatRunningState', {
       heat: action === 'heating',

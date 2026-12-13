@@ -26,28 +26,15 @@ import type { ControlValues } from 'open-tuya';
 import type { SensorFeature, ThermostatFeature } from './features.js';
 
 /**
- * Get the unit of the temperatures of a thermostat
- *
- * @param {ControlValues} values The controls the device reports.
- * @param {ThermostatFeature} feature The thermostat.
- * @returns {string | undefined} The unit the device reports, or undefined for one that reports none: then its temperatures are in °C.
- */
-export function getThermostatUnit(values: ControlValues, feature: ThermostatFeature): string | undefined {
-  if (feature.unitFrom === undefined) return undefined;
-  const unit = values[feature.component]?.[feature.unitFrom];
-  return typeof unit === 'string' ? unit : undefined;
-}
-
-/**
  * Get the unit of a temperature, on a device that switches its unit at runtime as well
  *
  * The setup page bundles this file, so it imports nothing at runtime.
  *
  * @param {ControlValues} values The controls the device reports.
- * @param {SensorFeature} feature The temperature sensor.
- * @returns {string | undefined} The unit the device reports, or the one the catalog gives.
+ * @param {SensorFeature | ThermostatFeature} feature The temperature sensor, or the thermostat.
+ * @returns {string | undefined} The unit the device reports, or the one the catalog gives: undefined for none, then the temperature is in °C.
  */
-export function getTemperatureUnit(values: ControlValues, feature: SensorFeature): string | undefined {
+export function getTemperatureUnit(values: ControlValues, feature: SensorFeature | ThermostatFeature): string | undefined {
   if (feature.unitFrom === undefined) return feature.unit;
   const unit = values[feature.component]?.[feature.unitFrom];
   return typeof unit === 'string' ? unit : feature.unit;

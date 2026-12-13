@@ -165,4 +165,12 @@ describe('fromMatterTemperature', () => {
     expect(fromMatterTemperature(2000, 'F')).toBe(68);
     expect(fromMatterTemperature(2150, 'f')).toBe(70.7);
   });
+
+  test('should round a temperature to the step the device takes in its unit', () => {
+    expect(fromMatterTemperature(2137, 'C', { C: 0.5, F: 1 })).toBe(21.5);
+    expect(fromMatterTemperature(2150, 'F', { C: 0.5, F: 1 })).toBe(71);
+    expect(fromMatterTemperature(2137, undefined, { C: 1 })).toBe(21);
+    // No step in the unit: a tenth.
+    expect(fromMatterTemperature(2150, 'F', { C: 0.5 })).toBe(70.7);
+  });
 });

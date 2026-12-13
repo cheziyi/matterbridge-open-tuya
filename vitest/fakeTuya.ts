@@ -33,8 +33,10 @@ export const dualDimmerFile = 'dual_dimmer_module.yaml';
 export const thermostatFile = 'hysen_hy08we2_thermostat.yaml';
 /** A thermostat that heats and cools, which the plugin does not control yet. */
 export const coolingThermostatFile = 'elitech_ecs974t_thermostat.yaml';
-/** A thermostat with a set point and no HVAC mode, that always heats. */
-export const modelessThermostatFile = 'inkbird_itc308_thermostat.yaml';
+/** A thermostat with no HVAC mode that also cools, the controller of a fridge or a heater: the Inkbird ITC-308. */
+export const modelessCoolingThermostatFile = 'inkbird_itc308_thermostat.yaml';
+/** A radiator that reads no temperature of the room: only its set point, its mode and a child lock. */
+export const unmeasuredHeaterFile = 'juskys_oh125bw2_radiator.yaml';
 
 /** A motion sensor that also reads the temperature, whose product the catalog does not list, as the cloud's model describes it. */
 export const motionModel: TuyaDeviceModel = {
@@ -69,6 +71,17 @@ export function entryOf(file: string): TuyaDeviceEntry {
   const entry = findCatalogEntry(file);
   if (entry === undefined) throw new Error(`No catalog entry from ${file}`);
   return entry;
+}
+
+/**
+ * Get the floor heating thermostat without its HVAC mode: a thermostat that always heats, which no heater of the catalog is
+ *
+ * @returns {TuyaDeviceEntry} The entry of `thermostatFile`, without `hvacMode`.
+ */
+export function modelessThermostatEntry(): TuyaDeviceEntry {
+  const entry = entryOf(thermostatFile);
+  const climate = Object.fromEntries(Object.entries(entry.components.climate ?? {}).filter(([name]) => name !== 'hvacMode'));
+  return { ...entry, components: { ...entry.components, climate } };
 }
 
 /**

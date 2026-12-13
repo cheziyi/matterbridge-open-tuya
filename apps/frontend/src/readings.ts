@@ -22,7 +22,7 @@
  */
 
 import { getBrightness, isShowingColor } from '../../../src/lightState.js';
-import { getTemperatureUnit, getThermostatUnit } from '../../../src/temperatureUnit.js';
+import { getTemperatureUnit } from '../../../src/temperatureUnit.js';
 import type { ControlRef, DeviceFeatures, ProbeResult, SensorFeature } from './api.js';
 
 type Values = NonNullable<ProbeResult['values']>;
@@ -57,7 +57,7 @@ export function describeReadings(features: DeviceFeatures | undefined, values: V
   const parts: string[] = [];
   const { thermostat } = features;
   if (thermostat !== undefined) {
-    const unit = getThermostatUnit(values, thermostat) ?? 'C';
+    const unit = getTemperatureUnit(values, thermostat) ?? 'C';
     const setpoint = read(values, thermostat);
     const current = thermostat.current === undefined ? undefined : read(values, { component: thermostat.component, control: thermostat.current });
     const mode = thermostat.mode === undefined ? undefined : read(values, { component: thermostat.component, control: thermostat.mode });

@@ -281,6 +281,11 @@ function addUnitClusters(endpoint: MatterbridgeEndpoint, unit: LayoutUnit): void
     // The set point starts in the middle of its range, until the first read: the device's own replaces it.
     const { min, max } = unit.feature.setpoint;
     endpoint.createDefaultHeatingThermostatClusterServer(min, Math.round((min + max) / 2), min, max);
+    // The room temperature shows nothing until the device reports one, and nothing at all on a device that measures
+    // none. The helper takes a number only, so its options are given again with none: the thermostat server takes
+    // the room temperature from the measured one at start.
+    const server = endpoint.behaviors.supported.thermostat;
+    endpoint.behaviors.inject(server, { ...endpoint.behaviors.optionsFor(server), localTemperature: null, externalMeasuredIndoorTemperature: null });
     return;
   }
   if (unit.type === 'light') {

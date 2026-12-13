@@ -62,7 +62,7 @@ Afterwards the same page lists your devices with their status: online on your ne
 
 ## How a device appears in Matter
 
-The plugin controls the devices whose catalog entry is a heating thermostat, a light, a dimmer, a switch, a plug, a power strip or a sensor, with the lights of their buttons or their display. A fan, a ceiling fan with a light, a thermostat that also cools, a cover, a lock, a vacuum and the other kinds of the catalog are not controlled yet.
+The plugin controls the devices whose catalog entry is a heating thermostat, a light, a dimmer, a switch, a plug, a power strip or a sensor, with the lights of their buttons or their display. A fan, a ceiling fan with a light, a thermostat that also cools, an oven or a smoker, a cover, a lock, a vacuum and the other kinds of the catalog are not controlled yet.
 
 | In Matter                          | From the device                                                                                                                                                                                                |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

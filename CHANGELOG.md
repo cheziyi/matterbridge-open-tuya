@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- [devices]: Control a thermostat that heats, such as a floor heating thermostat, as a Matter thermostat: its set point, the temperature it reads, its mode, heat or off, and whether it is heating. Its on/off settings, such as its child lock, can be added as switches. A thermostat that also cools is not controlled yet.
+- [devices]: Control a thermostat that heats, such as a floor heating thermostat, as a Matter thermostat: its set point, the temperature it reads, its mode, heat or off, and whether it is heating. Its on/off settings, such as its child lock, can be added as switches. A thermostat that also cools, or one whose set point goes far above a room, such as an oven, is not controlled yet. A device that switches between °C and °F offers the set points it takes in both.
 
 ## [0.2.1] - 2026-11-26
 
