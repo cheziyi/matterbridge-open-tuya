@@ -54,7 +54,7 @@ Open the plugin frontend from the plugin's row on the Matterbridge home page. Th
 
 Then it walks through three steps:
 
-1. **Find.** The page lists the devices of your account and marks those already set up. It says why it cannot control one: a kind of device it does not control yet, such as a fan or a thermostat, or a gateway, whose devices are listed on their own. A device whose product the catalog does not list can still be picked: the next step reads what the Tuya cloud says of it.
+1. **Find.** The page lists the devices of your account and marks those already set up. It says why it cannot control one: a kind of device it does not control yet, such as a fan or a thermostat that also cools, or a gateway, whose devices are listed on their own. A device whose product the catalog does not list can still be picked: the next step reads what the Tuya cloud says of it.
 2. **Connect.** For each device you picked, the plugin reads it, on your network first and through the Tuya cloud otherwise, and finds what its data points do: from the catalog entry of its product, else from the Tuya cloud's model of a motion, presence, contact, water leak or temperature and humidity sensor, which names each data point by Tuya's standard codes, such as `temp_current`, else from the catalog entry that names most of the data points it reports. The model comes before that last match, which cannot tell apart two devices that report the same data points, such as a motion sensor and a water leak sensor.
 3. **Options.** The name the device gets in Matter, starting from its name in the Smart Life app, which of its lights, its outlets, its sensors, its meter and its setting switches appear in Matter, and whether they are one device or several. Last, whether it is reached on your network first or through the Tuya cloud only, and, only for a network the plugin does not hear it on, a host and a protocol version, which most devices leave empty: see [Connection](#connection).
 
@@ -62,10 +62,11 @@ Afterwards the same page lists your devices with their status: online on your ne
 
 ## How a device appears in Matter
 
-The plugin controls the devices whose catalog entry is a light, a dimmer, a switch, a plug, a power strip or a sensor, with the lights of their buttons or their display. A fan, a ceiling fan with a light, a thermostat, a cover, a lock, a vacuum and the other kinds of the catalog are not controlled yet.
+The plugin controls the devices whose catalog entry is a heating thermostat, a light, a dimmer, a switch, a plug, a power strip or a sensor, with the lights of their buttons or their display. A fan, a ceiling fan with a light, a thermostat that also cools, an oven or a smoker, a cover, a lock, a vacuum and the other kinds of the catalog are not controlled yet.
 
 | In Matter                          | From the device                                                                                                                                                                                                |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Thermostat                         | A thermostat that heats, such as a floor heating thermostat: its set point, from 5 to 40 °C at most, the temperature it reads, its mode, heat or off, and whether it is heating, when it reports that          |
 | Light                              | Each light, or each channel of a dimmer: an On/Off Light, a Dimmable Light with its brightness, a Color Temperature Light with the colour temperature of its white, or an Extended Color Light with its colour |
 | Outlet                             | Each switch of its main function: the plug, each outlet of a power strip, each gang of a wall switch, its USB ports                                                                                            |
 | Electrical power and energy        | The power, the voltage, the current and the energy used so far, on the first outlet of a device that measures them                                                                                             |
@@ -78,7 +79,7 @@ The plugin controls the devices whose catalog entry is a light, a dimmer, a swit
 | Battery                            | The charge of its battery, as the power source of the device                                                                                                                                                   |
 | Outlet, for a setting, when chosen | Each on/off setting, such as the child lock or the light of its buttons or its display                                                                                                                         |
 
-The first light, else the first outlet, else the first sensor, is the device itself: it is always there. Every other light, outlet and sensor, and the meter, can be left out in the options. A setting switch is left out unless you choose it.
+The thermostat, else the first light, else the first outlet, else the first sensor, is the device itself: it is always there. Every other light, outlet and sensor, and the meter, can be left out in the options. A setting switch is left out unless you choose it.
 
 ### How it is built in Matter
 

@@ -55,6 +55,16 @@ function describeSensor(feature: SensorFeature, value: boolean | number | string
 export function describeReadings(features: DeviceFeatures | undefined, values: Values | undefined): string {
   if (features === undefined || values === undefined) return '';
   const parts: string[] = [];
+  const { thermostat } = features;
+  if (thermostat !== undefined) {
+    const unit = getTemperatureUnit(values, thermostat) ?? 'C';
+    const setpoint = read(values, thermostat);
+    const current = thermostat.current === undefined ? undefined : read(values, { component: thermostat.component, control: thermostat.current });
+    const mode = thermostat.mode === undefined ? undefined : read(values, { component: thermostat.component, control: thermostat.mode });
+    if (mode === 'off') parts.push('Off');
+    else if (typeof setpoint === 'number') parts.push(`Heating to ${setpoint} °${unit}`);
+    if (typeof current === 'number') parts.push(`${current} °${unit} now`);
+  }
   for (const light of features.lights) {
     const value = read(values, light);
     if (typeof value !== 'boolean') continue;

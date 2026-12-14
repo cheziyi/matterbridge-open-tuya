@@ -39,6 +39,7 @@ import {
   onOffPlugInUnit,
   powerSource,
   temperatureSensor,
+  thermostat,
   waterLeakDetector,
 } from 'matterbridge';
 import { CommonNumberTag } from 'matterbridge/matter';
@@ -212,12 +213,14 @@ function setInitialLabel(endpoint: MatterbridgeEndpoint, identity: EndpointIdent
 /**
  * Get the device type of the endpoint of a unit
  *
- * An outlet and a setting switch are an outlet: the on/off device type every Matter app shows.
+ * An outlet and a setting switch are an outlet: the on/off device type every Matter app shows. A thermostat is a
+ * thermostat that heats.
  *
  * @param {LayoutUnit} unit The unit.
  * @returns {DeviceTypeDefinition} The device type.
  */
 function getDeviceType(unit: LayoutUnit): DeviceTypeDefinition {
+  if (unit.type === 'thermostat') return thermostat;
   if (unit.type === 'light') return getLightDeviceType(unit.feature);
   return unit.type === 'sensor' ? sensorDeviceTypes[unit.feature.kind] : onOffPlugInUnit;
 }
@@ -267,13 +270,24 @@ function addPowerSource(endpoint: MatterbridgeEndpoint, layout: AccessoryLayout)
  * Add the clusters of the device type of a unit
  *
  * Every sensor shows no reading until the first read: a contact sensor shows closed, a water leak detector no leak and
- * an occupancy sensor no one.
+ * an occupancy sensor no one. A thermostat heats only, between the set points its feature offers.
  *
  * @param {MatterbridgeEndpoint} endpoint The endpoint.
  * @param {LayoutUnit} unit The unit.
  * @returns {void}
  */
 function addUnitClusters(endpoint: MatterbridgeEndpoint, unit: LayoutUnit): void {
+  if (unit.type === 'thermostat') {
+    // The set point starts in the middle of its range, until the first read: the device's own replaces it.
+    const { min, max } = unit.feature.setpoint;
+    endpoint.createDefaultHeatingThermostatClusterServer(min, Math.round((min + max) / 2), min, max);
+    // The room temperature shows nothing until the device reports one, and nothing at all on a device that measures
+    // none. The helper takes a number only, so its options are given again with none: the thermostat server takes
+    // the room temperature from the measured one at start.
+    const server = endpoint.behaviors.supported.thermostat;
+    endpoint.behaviors.inject(server, { ...endpoint.behaviors.optionsFor(server), localTemperature: null, externalMeasuredIndoorTemperature: null });
+    return;
+  }
   if (unit.type === 'light') {
     addLightClusters(endpoint, unit.feature);
     return;
@@ -293,7 +307,7 @@ function addUnitClusters(endpoint: MatterbridgeEndpoint, unit: LayoutUnit): void
 }
 
 /**
- * Create the main endpoint of a device: its first light, else its first outlet, else its first sensor
+ * Create the main endpoint of a device: its thermostat, else its first light, else its first outlet, else its first sensor
  *
  * A device that measures what flows through its outlet is also an electrical sensor, with its power and its energy.
  * A device that runs on a battery has its charge as its power source, any other is wired.

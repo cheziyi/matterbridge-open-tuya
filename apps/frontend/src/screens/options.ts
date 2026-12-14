@@ -86,7 +86,9 @@ function nameSection(draft: Draft): HTMLElement {
 
 function featureSection(draft: Draft, features: DeviceFeatures): HTMLElement {
   const main = mainFeatureId(features);
-  const mainFeature = [...features.lights, ...features.outlets, ...features.sensors].find((feature) => feature.id === main);
+  const mainFeature = [...(features.thermostat === undefined ? [] : [features.thermostat]), ...features.lights, ...features.outlets, ...features.sensors].find(
+    (feature) => feature.id === main,
+  );
   const items: Child[] = [];
   for (const light of features.lights) {
     if (light.id === main) continue;

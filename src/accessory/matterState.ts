@@ -34,10 +34,11 @@ import {
   PowerSource,
   RelativeHumidityMeasurement,
   TemperatureMeasurement,
+  Thermostat,
 } from 'matterbridge/matter/clusters';
 import type { ControlValues } from 'open-tuya';
 
-import { type LightFeature, readValue } from '../features.js';
+import { type LightFeature, readValue, type ThermostatFeature } from '../features.js';
 import { getBrightness, isShowingColor } from '../lightState.js';
 import {
   criticalBatteryInPercent,
@@ -114,6 +115,53 @@ async function applyLight(endpoint: MatterbridgeEndpoint, light: LightFeature, v
 }
 
 /**
+ * Write what a heating thermostat reports to its endpoint
+ *
+ * Edge cases:
+ *  - each attribute is written only when its own control changed, or the unit of the temperatures did: a push of
+ *    the room temperature leaves the set point a controller just asked for
+ *  - a set point outside the range the endpoint offers is shown at the nearest end of it, which Matter requires
+ *  - a device without an HVAC mode always heats; one that reports `off` shows the mode off
+ *  - the running state shows heating only on a device that reports what it does
+ *
+ * @param {MatterbridgeEndpoint} endpoint The endpoint of the thermostat.
+ * @param {ThermostatFeature} thermostat The thermostat.
+ * @param {ControlValues} values Every control the device reports, as last known.
+ * @param {ControlValues} changed The controls that changed, among them.
+ * @returns {Promise<void>} Resolves when the attributes are written.
+ */
+async function applyThermostat(endpoint: MatterbridgeEndpoint, thermostat: ThermostatFeature, values: ControlValues, changed: ControlValues): Promise<void> {
+  const changedControls = changed[thermostat.component];
+  if (changedControls === undefined) return;
+  const isUnitChanged = thermostat.unitFrom !== undefined && thermostat.unitFrom in changedControls;
+  // A control is read only when it changed, or for a temperature, when its unit did.
+  const readChanged = (control: string | undefined, isTemperature = false): ControlValues[string][string] | undefined =>
+    control !== undefined && (control in changedControls || (isTemperature && isUnitChanged)) ? readValue(values, { component: thermostat.component, control }) : undefined;
+  const unit = getTemperatureUnit(values, thermostat);
+  const local = toMatterTemperature(readChanged(thermostat.current, true), unit);
+  if (local !== null) await endpoint.updateAttribute(Thermostat, 'localTemperature', local);
+  const setpoint = toMatterTemperature(readChanged(thermostat.control, true), unit);
+  if (setpoint !== null) {
+    const clamped = Math.min(Math.max(setpoint, Math.round(thermostat.setpoint.min * 100)), Math.round(thermostat.setpoint.max * 100));
+    await endpoint.updateAttribute(Thermostat, 'occupiedHeatingSetpoint', clamped);
+  }
+  const mode = readChanged(thermostat.mode);
+  if (typeof mode === 'string') await endpoint.updateAttribute(Thermostat, 'systemMode', mode === 'off' ? Thermostat.SystemMode.Off : Thermostat.SystemMode.Heat);
+  const action = readChanged(thermostat.action);
+  if (action !== undefined) {
+    await endpoint.updateAttribute(Thermostat, 'thermostatRunningState', {
+      heat: action === 'heating',
+      cool: false,
+      fan: false,
+      heatStage2: false,
+      coolStage2: false,
+      fanStage2: false,
+      fanStage3: false,
+    });
+  }
+}
+
+/**
  * Write the colour mode of a light, which says whether its colour is its hue and saturation or its colour temperature
  *
  * @param {MatterbridgeEndpoint} endpoint The endpoint of the light.
@@ -142,6 +190,10 @@ async function setColorMode(endpoint: MatterbridgeEndpoint, mode: ColorControl.C
  * @returns {Promise<void>} Resolves when the attribute is written.
  */
 async function applyUnit(endpoint: MatterbridgeEndpoint, unit: LayoutUnit, values: ControlValues, changed: ControlValues): Promise<void> {
+  if (unit.type === 'thermostat') {
+    await applyThermostat(endpoint, unit.feature, values, changed);
+    return;
+  }
   if (unit.type === 'light') {
     await applyLight(endpoint, unit.feature, values, changed);
     return;

@@ -97,6 +97,33 @@ export function toMatterTemperature(value: ControlValue | undefined, unit?: stri
   return Math.round(celsius * 100);
 }
 
+/** The step a temperature takes in each unit, in degrees of that unit. */
+export interface TemperatureSteps {
+  C?: number;
+  F?: number;
+}
+
+/**
+ * Convert a temperature from Matter to the unit of a device
+ *
+ * Edge cases:
+ *  - a unit starting with `F`, in any case -> converted to °F; any other unit, or none, is °C
+ *  - rounded to the step of the unit, the one the device stores; without one, to a tenth of a degree, the finest step a Tuya thermostat takes
+ *
+ * @param {number} temperature The temperature in °C * 100, as Matter holds it.
+ * @param {string} [unit] The unit of the device, such as `C` or `F`.
+ * @param {TemperatureSteps} [steps] The step the device takes in each unit.
+ * @returns {number} The temperature in the unit of the device.
+ */
+export function fromMatterTemperature(temperature: number, unit?: string, steps: TemperatureSteps = {}): number {
+  const celsius = temperature / 100;
+  const isFahrenheit = unit !== undefined && /^f/i.test(unit);
+  const value = isFahrenheit ? (celsius * 9) / 5 + 32 : celsius;
+  const step = (isFahrenheit ? steps.F : steps.C) ?? 0.1;
+  // The second rounding drops what the product of the step adds, such as 21.400000000000002.
+  return Math.round(Math.round(value / step) * step * 1000) / 1000;
+}
+
 /**
  * Convert a relative humidity to Matter
  *

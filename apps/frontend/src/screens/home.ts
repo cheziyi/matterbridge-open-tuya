@@ -45,7 +45,8 @@ function describeExposure(device: StoredDevice): string {
   const sensors = features.sensors.filter((sensor) => isShown(sensor.id)).map((sensor) => sensor.label.toLowerCase());
   const settings = features.settingSwitches.filter((setting) => device.addedFeatures.includes(setting.id)).map((setting) => setting.label.toLowerCase());
   let first = `a ${features.sensors[0]?.label.toLowerCase() ?? ''} sensor`;
-  if (features.lights.length > 0) first = 'a light';
+  if (features.thermostat !== undefined) first = 'a thermostat';
+  else if (features.lights.length > 0) first = 'a light';
   else if (features.outlets.length > 0) first = 'an outlet';
   const parts = [first];
   if (lights.length > 0) parts.push(joinList(lights));

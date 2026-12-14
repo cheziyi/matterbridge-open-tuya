@@ -22,10 +22,11 @@
  */
 
 import { meterFeatureId, type TuyaDeviceExposure } from '../config.js';
-import type { ControlRef, DeviceFeatures, LightFeature, MeterFeature, SensorFeature, SwitchFeature } from '../features.js';
+import type { ControlRef, DeviceFeatures, LightFeature, MeterFeature, SensorFeature, SwitchFeature, ThermostatFeature } from '../features.js';
 
-/** One endpoint of a device: a light, an outlet, a sensor, or a setting switch. */
+/** One endpoint of a device: a thermostat, a light, an outlet, a sensor, or a setting switch. */
 export type LayoutUnit =
+  | { type: 'thermostat'; feature: ThermostatFeature }
   | { type: 'light'; feature: LightFeature }
   | { type: 'outlet'; feature: SwitchFeature }
   | { type: 'setting'; feature: SwitchFeature }
@@ -33,7 +34,7 @@ export type LayoutUnit =
 
 /** How the features of a device are laid out on its Matter endpoints. */
 export interface AccessoryLayout {
-  /** The device itself: its first light, else its first outlet, else its first sensor. */
+  /** The device itself: its thermostat, else its first light, else its first outlet, else its first sensor. */
   main: LayoutUnit;
   /** The other lights, the other outlets, the other sensors and the setting switches shown, in that order. */
   sides: LayoutUnit[];
@@ -49,7 +50,7 @@ export interface AccessoryLayout {
  * Lay out the features of a device on its Matter endpoints
  *
  * Edge cases:
- *  - a device with no light, no outlet and no sensor -> undefined: it has nothing to show
+ *  - a device with no thermostat, no light, no outlet and no sensor -> undefined: it has nothing to show
  *  - the main unit is shown whatever `hiddenFeatures` says
  *  - an id in `hiddenFeatures` or `addedFeatures` the features do not have is ignored
  *  - the meter needs an outlet to measure: a device without one shows none
@@ -60,6 +61,7 @@ export interface AccessoryLayout {
  */
 export function getAccessoryLayout(exposure: TuyaDeviceExposure, features: DeviceFeatures): AccessoryLayout | undefined {
   const units: LayoutUnit[] = [
+    ...(features.thermostat === undefined ? [] : [{ type: 'thermostat', feature: features.thermostat } satisfies LayoutUnit]),
     ...features.lights.map((feature): LayoutUnit => ({ type: 'light', feature })),
     ...features.outlets.map((feature): LayoutUnit => ({ type: 'outlet', feature })),
     ...features.sensors.map((feature): LayoutUnit => ({ type: 'sensor', feature })),
