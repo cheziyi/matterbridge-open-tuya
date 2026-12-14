@@ -8,6 +8,7 @@
 
 import {
   composeDeviceName,
+  cutToBytes,
   fromKelvin,
   fromMatterHueOrSaturation,
   fromMatterLevel,
@@ -95,6 +96,17 @@ describe('mapping', () => {
     // The name is cut to leave room for the label, and the space it was cut at is dropped.
     expect(composeDeviceName('A very long name for a power strip', 'Outlet 2')).toBe('A very long name for a Outlet 2');
     expect(composeDeviceName('Desk', 'A label that is far too long to fit in 32')).toBe('A label that is far too long to ');
+    // Matter counts the bytes: each of these characters takes three.
+    expect(composeDeviceName('客厅的智能插座', 'Outlet 2')).toBe('客厅的智能插座 Outlet 2');
+    expect(composeDeviceName('客厅的智能插座排插', 'Outlet 2')).toBe('客厅的智能插座 Outlet 2');
+  });
+
+  test('should cut a text to the bytes Matter takes, never inside a character', () => {
+    expect(cutToBytes('Desk', 32)).toBe('Desk');
+    // 32 characters, with a three-byte trademark sign: 34 bytes.
+    expect(cutToBytes('TopGreener™ Smart Plug TGWF115PR', 32)).toBe('TopGreener™ Smart Plug TGWF115');
+    expect(cutToBytes('ab™', 4)).toBe('ab');
+    expect(cutToBytes('a😀', 4)).toBe('a');
   });
 
   test('should stretch the brightness of a light over the levels of Matter, both ways', () => {

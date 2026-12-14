@@ -48,13 +48,13 @@ import type { Semtag } from 'matterbridge/matter/types';
 
 import { maxDeviceNameLength } from '../config.js';
 import type { LightFeature, SensorKind } from '../features.js';
-import { composeDeviceName, toMiredsRange, type ValueRange } from '../mapping.js';
+import { composeDeviceName, cutToBytes, toMiredsRange, type ValueRange } from '../mapping.js';
 import type { EndpointIds } from '../platform/endpointIds.js';
 import type { AccessoryLayout, LayoutUnit } from './layout.js';
 
 const vendorName = 'Tuya';
 
-/** The longest product name Matter takes. */
+/** The longest product name Matter takes, in bytes of UTF-8. */
 const maxProductNameLength = 32;
 
 /** What every endpoint of a device says about the device it belongs to. */
@@ -153,11 +153,11 @@ export function getDeviceName(serial: string): string {
  *
  * @param {MatterbridgeEndpoint} endpoint The endpoint: the main endpoint, or a device of its own beside it.
  * @param {string} name The name the user gave the device.
- * @returns {string} The label, of at most 32 characters.
+ * @returns {string} The label, of at most 32 bytes.
  */
 export function getDeviceLabel(endpoint: MatterbridgeEndpoint, name: string): string {
   const label = labels.get(endpoint);
-  return label === undefined ? name.slice(0, maxDeviceNameLength) : composeDeviceName(name, label);
+  return label === undefined ? cutToBytes(name, maxDeviceNameLength) : composeDeviceName(name, label);
 }
 
 /**
@@ -183,12 +183,12 @@ export async function applyDeviceLabel(endpoints: readonly MatterbridgeEndpoint[
  * @param {string} name The name of the endpoint in Matterbridge, which never changes.
  * @param {string} serial The serial number of the endpoint, which never changes.
  * @param {number} vendorId The vendor id of the bridge.
- * @param {string} productName The product name to show, cut to the 32 characters Matter takes.
+ * @param {string} productName The product name to show, cut to the 32 bytes Matter takes.
  * @returns {MatterbridgeEndpoint} The endpoint.
  */
 function createBasicInformation(endpoint: MatterbridgeEndpoint, name: string, serial: string, vendorId: number, productName: string): MatterbridgeEndpoint {
   endpoint.createDefaultBridgedDeviceBasicInformationClusterServer(name, serial, vendorId, vendorName, stableProductName);
-  const shown = productName.slice(0, maxProductNameLength);
+  const shown = cutToBytes(productName, maxProductNameLength);
   endpoint.productName = shown;
   // oxlint-disable-next-line typescript/no-non-null-assertion -- the bridged device basic information was just created
   endpoint.getClusterServerOptions(BridgedDeviceBasicInformation)!.productName = shown;

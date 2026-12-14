@@ -209,19 +209,44 @@ export function toBoolean(value: ControlValue): boolean {
 }
 
 /**
+ * Cut a text to the bytes a Matter string takes
+ *
+ * Matter limits a string by the bytes of its UTF-8 encoding, not by its characters: a `™` takes three. The text is cut
+ * between characters, never inside one.
+ *
+ * Edge cases:
+ *  - a text that fits -> unchanged
+ *  - a character that would cross the limit -> left out, with every character after it
+ *
+ * @param {string} text The text.
+ * @param {number} maxBytes The most bytes the encoded text may take.
+ * @returns {string} The longest start of the text that fits.
+ */
+export function cutToBytes(text: string, maxBytes: number): string {
+  let bytes = 0;
+  let cut = '';
+  for (const character of text) {
+    bytes += Buffer.byteLength(character, 'utf8');
+    if (bytes > maxBytes) break;
+    cut += character;
+  }
+  return cut;
+}
+
+/**
  * Join the name of a device and what one of its endpoints is into the name of that endpoint
  *
  * Edge cases:
- *  - the name is cut, never the label, so that the result fits in 32 characters
+ *  - the name is cut, never the label, so that the result fits in the 32 bytes Matter takes
  *
  * @param {string} name The name of the device.
  * @param {string} label What the endpoint is, such as `Outlet 2`.
- * @returns {string} Such as `Desk Outlet 2`, of at most 32 characters.
+ * @returns {string} Such as `Desk Outlet 2`, of at most 32 bytes.
  */
 export function composeDeviceName(name: string, label: string): string {
-  const room = maxDeviceNameLength - label.length - 1;
-  if (room <= 0) return label.slice(0, maxDeviceNameLength);
-  return `${name.slice(0, room).trimEnd()} ${label}`;
+  const room = maxDeviceNameLength - Buffer.byteLength(label, 'utf8') - 1;
+  if (room <= 0) return cutToBytes(label, maxDeviceNameLength);
+  return `${cutToBytes(name, room).trimEnd()} ${label}`;
 }
 
 /**
