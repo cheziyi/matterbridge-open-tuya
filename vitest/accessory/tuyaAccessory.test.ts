@@ -138,6 +138,17 @@ describe('TuyaAccessory', () => {
       });
       expect(renamed.endpoint.uniqueId).toBe(accessory.endpoint.uniqueId);
       expect(renamed.endpoint.getClusterServerOptions(BridgedDeviceBasicInformation)?.productName).toBe('Another name for the product, cu');
+      // Matter limits the product name by its bytes: a 32 character name with a trademark sign is cut further.
+      const trademarked = new TuyaAccessory({
+        config,
+        entry: entryOf(plugFile),
+        features: getDeviceFeatures(entryOf(plugFile)),
+        productName: 'TopGreener™ Smart Plug TGWF115PR',
+        createConnection: (): DeviceConnection => connectionOf(client),
+        log,
+        vendorId,
+      });
+      expect(trademarked.endpoint.getClusterServerOptions(BridgedDeviceBasicInformation)?.productName).toBe('TopGreener™ Smart Plug TGWF115');
       expect(accessory.getStatus()).toEqual({
         isReachable: false,
         isConnecting: true,
