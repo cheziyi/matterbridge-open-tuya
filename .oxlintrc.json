@@ -107,6 +107,7 @@
     "typescript/prefer-nullish-coalescing": "warn",
     "typescript/prefer-optional-chain": "warn",
     "typescript/explicit-member-accessibility": "off", // Public is the TypeScript default; require modifiers only where visibility matters.
+    "typescript/no-unsafe-class-instance-assignment": "off", // matter.js takes plain objects for the structs and bitmaps of attributes and events, which this rule takes for class instances.
     "typescript/no-deprecated": [
       "warn",
       {

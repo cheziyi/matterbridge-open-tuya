@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - [devices]: Control a thermostat that heats, such as a floor heating thermostat, as a Matter thermostat: its set point, the temperature it reads, its mode, heat or off, and whether it is heating. Its on/off settings, such as its child lock, can be added as switches. A thermostat that also cools, or one whose set point goes far above a room, such as an oven, is not controlled yet. A device that switches between °C and °F offers the set points it takes in both.
 
+### Changed
+
+- [devices]: Recognize more devices with the device catalog of @open-tuya/devices 0.3.5, such as the Acmelec AET7D and RTITEK T2G thermostats, and take its updated entries for devices already listed, such as the Avatto WT20R thermostats.
+
 ## [0.2.1] - 2026-11-26
 
 ### Fixed

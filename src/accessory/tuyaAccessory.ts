@@ -628,7 +628,7 @@ export class TuyaAccessory implements AccessoryEndpoints {
 
   private async enqueue<T>(task: () => Promise<T>): Promise<T> {
     const result = this.queue.then(task);
-    this.queue = result.then(ignoreFailure, ignoreFailure);
+    this.queue = result.then(ignoreFailure).catch(ignoreFailure);
     return result;
   }
 
