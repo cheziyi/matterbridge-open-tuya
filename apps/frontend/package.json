@@ -11,8 +11,8 @@
   },
   "devDependencies": {
     "esbuild": "0.28.2",
-    "oxlint": "1.86.0",
-    "qrcode-generator": "1.4.4",
+    "oxlint": "1.97.0",
+    "qrcode-generator": "2.0.4",
     "typescript": "7.0.2"
   }
 }

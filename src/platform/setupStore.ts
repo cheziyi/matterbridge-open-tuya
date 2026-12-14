@@ -87,7 +87,7 @@ export class SetupStore {
    */
   async write(setup: StoredSetup): Promise<void> {
     const result = this.writes.then(async () => this.writeBoth(setup));
-    this.writes = result.then(ignoreFailure, ignoreFailure);
+    this.writes = result.then(ignoreFailure).catch(ignoreFailure);
     return result;
   }
 
